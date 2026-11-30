@@ -24,6 +24,7 @@
     "calendar:plan": "tsx src/cli.ts calendar sync",
     "calendar:register": "tsx src/cli.ts calendar sync --apply",
     "calendar:ics": "tsx src/cli.ts calendar export-ics",
+    "oauth-site:deploy": "npx --yes wrangler@4.169.1 deploy",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d --wait postgres",

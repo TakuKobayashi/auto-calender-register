@@ -1,0 +1,7 @@
+{
+  "name": "auto-calender-register-oauth",
+  "compatibility_date": "2025-04-01",
+  "assets": {
+    "directory": "./oauth-site",
+  },
+}
