@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { Command } from 'commander';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Store } from './store.js';
+import { Store, calendarTarget } from './store.js';
 import { dumpDatabase, pruneDatabaseDumps, restoreDatabase } from './dump.js';
 
 const program = new Command().name('calendar-db');
@@ -46,7 +46,22 @@ program
   .description('ダンプの全テーブルを一括復元（通常は空DBのみ）')
   .option('--directory <path>', 'ダンプ保存先またはスナップショット', 'db/dumps')
   .option('--replace', '既存のアプリ用テーブルの全データを置き換える', false)
-  .action((o) => withStore(async (s) => output(await restoreDatabase(s, o.directory, o.replace))));
+  .action((o) =>
+    withStore(async (s) => {
+      const oldToken = process.env.GOOGLE_PREVIOUS_REFRESH_TOKEN;
+      const newToken = process.env.GOOGLE_REFRESH_TOKEN;
+      if (oldToken && !newToken)
+        throw new Error('DBの認証切り替えには新しいGOOGLE_REFRESH_TOKENが必要です。');
+      const rotation =
+        oldToken && newToken
+          ? {
+              oldTarget: calendarTarget(oldToken, 'primary'),
+              newTarget: calendarTarget(newToken, 'primary'),
+            }
+          : undefined;
+      output(await restoreDatabase(s, o.directory, o.replace, rotation));
+    }),
+  );
 program
   .command('prune')
   .description('最新のSQLダンプを残して古いスナップショットを削除')
@@ -57,7 +72,9 @@ try {
 } catch (error) {
   const message = error instanceof Error ? error.message : '';
   console.error(
-    /^(DBにデータ|ダンプの|指定した予定|duplicateには|同じ対象|DBテーブル|復元件数)/.test(message)
+    /^(DBにデータ|DBの認証切り替え|ダンプの|指定した予定|duplicateには|同じ対象|DBテーブル|復元件数)/.test(
+      message,
+    )
       ? message
       : 'DB操作に失敗しました。接続・マイグレーション・入力を確認してください（認証情報とSQL本文は表示しません）。',
   );

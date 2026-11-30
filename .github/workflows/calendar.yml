@@ -70,6 +70,12 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: Check Google Calendar authentication
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+        run: npm run --silent auth:status
       - name: Set runner paths
         run: |
           {
@@ -107,6 +113,7 @@ jobs:
         id: load_database
         env:
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          GOOGLE_PREVIOUS_REFRESH_TOKEN: ${{ secrets.GOOGLE_PREVIOUS_REFRESH_TOKEN }}
           PRIOR_ARTIFACT_ID: ${{ steps.db_history.outputs.artifact_id }}
         run: |
           if [[ -z "$PRIOR_ARTIFACT_ID" ]]; then
@@ -114,10 +121,21 @@ jobs:
             exit 0
           fi
           mkdir -p db/dumps
-          printf '%s\n' "$GOOGLE_REFRESH_TOKEN" |
-            gpg --batch --pinentry-mode loopback --passphrase-fd 0 \
-              --decrypt "$DB_ARTIFACT_DIR/calendar-db.tar.gz.gpg" |
-            tar -xzf - -C db/dumps
+          archive=$(mktemp)
+          trap 'rm -f "$archive"' EXIT
+          decrypt_snapshot() {
+            printf '%s\n' "$1" |
+              gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+                --output "$archive" --decrypt "$DB_ARTIFACT_DIR/calendar-db.tar.gz.gpg"
+          }
+          if ! decrypt_snapshot "$GOOGLE_REFRESH_TOKEN" 2>/dev/null; then
+            if [[ -z "$GOOGLE_PREVIOUS_REFRESH_TOKEN" ]]; then
+              echo '::error::SQLスナップショットを復号できません。トークン更新時は以前の値をGOOGLE_PREVIOUS_REFRESH_TOKENに設定してください。'
+              exit 1
+            fi
+            decrypt_snapshot "$GOOGLE_PREVIOUS_REFRESH_TOKEN"
+          fi
+          tar -xzf "$archive" -C db/dumps
           npm run --silent db:restore |
             jq -r '.tables | map({key: .name, value: .rows}) | from_entries |
               "SQL復元: メール \(.mails)件 / LLM判定キャッシュ \(.extractions)件 / 登録状態 \(.calendar_states)件"'

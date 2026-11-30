@@ -16,7 +16,11 @@ import {
 } from './google-auth.js';
 import { readSelection } from './selection.js';
 import { exportIcs } from './ics.js';
-import { GoogleCalendar, syncCalendarToFile } from './google-calendar.js';
+import {
+  GoogleCalendar,
+  GoogleReauthorizationError,
+  syncCalendarToFile,
+} from './google-calendar.js';
 import { Store, calendarTarget } from './db/store.js';
 import { mergeMessages, sourceScope, mailLabel } from './domain/mail.js';
 import {
@@ -421,7 +425,9 @@ try {
 } catch (error) {
   // サーバー応答に含まれる可能性のある認証情報は表示しない。
   let message =
-    showMailDetails && error instanceof Error ? error.message : 'コマンドの実行に失敗しました。';
+    (showMailDetails && error instanceof Error) || error instanceof GoogleReauthorizationError
+      ? error.message
+      : 'コマンドの実行に失敗しました。';
   for (const secret of [
     process.env.YAHOO_IMAP_PASSWORD,
     process.env.YAHOO_IMAP_USER,

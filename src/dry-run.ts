@@ -19,6 +19,7 @@ import {
   checkedModelText,
   OllamaError,
   OllamaTimeoutError,
+  OllamaConnectionError,
   ollamaFailureReason,
   isReviewOutcome,
   type Extraction,
@@ -108,6 +109,7 @@ export async function writeDryRun(
     requests: 0,
     uncachedMails: 0,
     deferredTimeouts: 0,
+    deferredConnectionErrors: 0,
   };
   const total = collection.messages.length;
   const progressOnly = options.mailDetails === false;
@@ -146,10 +148,12 @@ export async function writeDryRun(
     });
     const recordFailure = async (mail: CollectedMail, error: unknown, key?: string) => {
       const timedOut = error instanceof OllamaTimeoutError;
+      const disconnected = error instanceof OllamaConnectionError;
       const cacheReview = error instanceof OllamaError && error.needsReview;
-      const decision = timedOut || cacheReview ? 'review' : 'error';
+      const decision = timedOut || disconnected || cacheReview ? 'review' : 'error';
       const reason = ollamaFailureReason(error);
       if (timedOut) llm.deferredTimeouts++;
+      if (disconnected) llm.deferredConnectionErrors++;
       if (cacheReview && key && store)
         await store.saveExtraction(key, model, { kind: 'review', reason });
       if (options.mailDetails !== false)

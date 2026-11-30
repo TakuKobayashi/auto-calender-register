@@ -137,10 +137,17 @@ async function dumpSnapshot(store: Store, directory: string) {
   };
 }
 
-export async function restoreDatabase(store: Store, directory: string, replace = false) {
+type TargetRotation = { oldTarget: string; newTarget: string };
+
+export async function restoreDatabase(
+  store: Store,
+  directory: string,
+  replace = false,
+  rotation?: TargetRotation,
+) {
   const unlock = await store.lock('calendar-db:maintenance');
   try {
-    return await restoreSnapshot(store, directory, replace);
+    return await restoreSnapshot(store, directory, replace, rotation);
   } finally {
     await unlock();
   }
@@ -170,7 +177,12 @@ async function readSnapshot(root: string) {
   return { manifest, files };
 }
 
-async function restoreSnapshot(store: Store, directory: string, replace: boolean) {
+async function restoreSnapshot(
+  store: Store,
+  directory: string,
+  replace: boolean,
+  rotation?: TargetRotation,
+) {
   let root = resolve(directory);
   try {
     root = join(root, await readLatestSnapshot(root));
@@ -198,6 +210,12 @@ async function restoreSnapshot(store: Store, directory: string, replace: boolean
         `select count(*)::int as count from "public".${ident(table.name)}`,
       );
       if (count.rows[0].count !== table.rows) throw new Error('復元件数が一致しません。');
+    }
+    if (rotation && rotation.oldTarget !== rotation.newTarget) {
+      await client.query('update calendar_states set target = $1 where target = $2', [
+        rotation.newTarget,
+        rotation.oldTarget,
+      ]);
     }
     await client.query('COMMIT');
     return {

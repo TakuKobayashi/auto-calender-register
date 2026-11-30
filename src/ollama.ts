@@ -3,6 +3,7 @@ import type { CollectedMail } from './domain/mail.js';
 import type { EventPlan, MailPlan } from './classify.js';
 import { createHash } from 'node:crypto';
 import { convert } from 'html-to-text';
+import { setTimeout as delay } from 'node:timers/promises';
 
 export class OllamaError extends Error {
   constructor(
@@ -17,6 +18,13 @@ export class OllamaError extends Error {
 export class OllamaTimeoutError extends OllamaError {
   constructor() {
     super('Ollamaの応答が制限時間を超えました。次回実行で再試行します。');
+  }
+}
+
+export class OllamaConnectionError extends OllamaError {
+  constructor() {
+    super('Ollamaとの接続が途切れました。次回実行で再試行します。');
+    this.name = 'OllamaConnectionError';
   }
 }
 
@@ -445,11 +453,12 @@ async function requestExtraction(
     throw new OllamaError('OLLAMA_TIMEOUT_MSは1000〜1800000の整数で指定してください。');
   // アカウント本文を外部ホストに送らないよう接続先はループバック固定。
   await localModelDigest(model);
-  try {
+  const signal = AbortSignal.timeout(timeoutMs);
+  async function request() {
     const response = await fetch('http://127.0.0.1:11434/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
       body: JSON.stringify({
         model,
         stream: true,
@@ -471,8 +480,18 @@ async function requestExtraction(
     });
     if (!response.ok) throw new OllamaError(`Ollama応答エラー: HTTP ${response.status}`);
     return JSON.parse(await readOllamaChat(response));
+  }
+  try {
+    try {
+      return await request();
+    } catch (error) {
+      if (!(error instanceof TypeError) || signal.aborted) throw error;
+      await delay(500, undefined, { signal });
+      return await request();
+    }
   } catch (error) {
-    if (isTimeout(error)) throw new OllamaTimeoutError();
+    if (isTimeout(error) || signal.aborted) throw new OllamaTimeoutError();
+    if (error instanceof TypeError) throw new OllamaConnectionError();
     throw error;
   }
 }

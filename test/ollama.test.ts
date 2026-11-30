@@ -117,6 +117,42 @@ test('個別のLLMタイムアウトだけを次回に再試行し、判定済�
   assert.deepEqual(calls, [timedOutMail.subject, confirmedMail.subject, timedOutMail.subject]);
 });
 
+test('Ollamaの接続切れを再試行し、復旧しないメールだけ次回に回す', async (t) => {
+  const recovered = mail();
+  const interrupted = mail({ uid: 2, subject: '接続が切れる予約' });
+  const calls = new Map<string, number>();
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, init?: RequestInit) => {
+    if (String(input).endsWith('/api/tags'))
+      return Response.json({ models: [{ name: 'connection-test', digest: 'c'.repeat(64) }] });
+    if (String(input).endsWith('/api/show')) return Response.json({ details: { format: 'gguf' } });
+    const request = JSON.parse(String(init?.body));
+    const { subject } = JSON.parse(request.messages.at(-1).content);
+    const attempt = (calls.get(subject) ?? 0) + 1;
+    calls.set(subject, attempt);
+    if (attempt === 1 || subject === interrupted.subject) throw new TypeError('connection lost');
+    return new Response(
+      JSON.stringify({ message: { content: JSON.stringify(extraction()) }, done: true }) + '\n',
+    );
+  });
+  const directory = await mkdtemp(join(tmpdir(), 'calendar-connection-'));
+  const report = await writeDryRun(
+    { ...collection(recovered), messages: [recovered, interrupted], matched: 2 },
+    directory,
+    undefined,
+    now,
+    'connection-test',
+    undefined,
+    { mailDetails: false },
+  );
+  assert.equal(report.complete, true);
+  assert.equal(report.llm.deferredConnectionErrors, 1);
+  assert.deepEqual([...calls.values()], [2, 2]);
+  assert.deepEqual(
+    validateSelection(report, now).events.map((event) => event.sourceUid),
+    [recovered.uid],
+  );
+});
+
 test('実行時間で区切っても、次回は保存済み結果を再利用して残りだけ判定する', async (t) => {
   const model = 'resume-budget-test';
   const digest = 'e'.repeat(64);

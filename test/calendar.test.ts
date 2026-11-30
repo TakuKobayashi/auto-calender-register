@@ -12,6 +12,7 @@ import { createIcs } from '../src/ics.js';
 import {
   CalendarApiError,
   GoogleCalendar,
+  GoogleReauthorizationError,
   matchExisting,
   syncCalendar,
   type CalendarPort,
@@ -387,6 +388,22 @@ test('403等の照合失敗時は登録せず、認証情報をエラーへ含�
   const rows = await syncCalendar(selection(), port, { apply: true, now: () => now });
   assert.equal(rows[0]?.action, 'error');
   assert.equal(port.inserts, 0);
+});
+
+test('OAuthの無効なトークンはCalendar APIの400と区別し、登録処理を止める', async () => {
+  const auth = {
+    request: async () => {
+      throw {
+        response: { status: 400, data: { error: 'invalid_grant', error_description: 'private' } },
+      };
+    },
+  } as unknown as OAuth2Client;
+  const calendar = new GoogleCalendar(auth, 'primary');
+  await assert.rejects(syncCalendar(selection(), calendar, { apply: true, now: () => now }), {
+    name: 'GoogleReauthorizationError',
+    message: /invalid_grant.*auth:login/,
+  });
+  await assert.rejects(calendar.list({}), GoogleReauthorizationError);
 });
 
 test('同時登録で409になった場合は既存IDを確認し、二重登録しない', async () => {

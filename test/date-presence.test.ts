@@ -187,6 +187,7 @@ test('日時候補がないメールや過去の日付のみのメールはモ�
     requests: 0,
     uncachedMails: 0,
     deferredTimeouts: 0,
+    deferredConnectionErrors: 0,
   });
 });
 

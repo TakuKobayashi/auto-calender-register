@@ -46,6 +46,15 @@ export class CalendarApiError extends Error {
   }
 }
 
+export class GoogleReauthorizationError extends Error {
+  constructor() {
+    super(
+      'Google OAuthのリフレッシュトークンが無効です（invalid_grant）。auth:login で再認証してください。',
+    );
+    this.name = 'GoogleReauthorizationError';
+  }
+}
+
 export class GoogleCalendar implements CalendarPort {
   private readonly url: string;
   constructor(
@@ -72,7 +81,11 @@ export class GoogleCalendar implements CalendarPort {
       });
       return response.data;
     } catch (error) {
-      const e = error as { response?: { status?: number }; status?: number };
+      const e = error as {
+        response?: { status?: number; data?: { error?: unknown } };
+        status?: number;
+      };
+      if (e.response?.data?.error === 'invalid_grant') throw new GoogleReauthorizationError();
       throw new CalendarApiError(e.response?.status ?? e.status ?? 0);
     }
   }
@@ -255,6 +268,7 @@ export async function syncCalendar(
         }
       }
     } catch (error) {
+      if (error instanceof GoogleReauthorizationError) throw error;
       row.action = 'error';
       row.reason =
         error instanceof CalendarApiError
