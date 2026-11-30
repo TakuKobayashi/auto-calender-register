@@ -1,0 +1,57 @@
+:root {
+  color-scheme: light;
+  background: #f4f6fa;
+  color: #202738;
+  font-family: system-ui, sans-serif;
+  line-height: 1.75;
+}
+
+main {
+  max-inline-size: 44rem;
+  margin: clamp(1rem, 6vw, 4rem) auto;
+  padding: clamp(1.25rem, 5vw, 3rem);
+  background: #fff;
+  border: 1px solid #d8dfea;
+  border-radius: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  margin-block: 0 1rem;
+  font-size: clamp(1.6rem, 5vw, 2.4rem);
+  line-height: 1.25;
+}
+
+h2 {
+  margin-block: 2rem 0.5rem;
+  font-size: 1.25rem;
+}
+
+p,
+ul {
+  margin-block: 0 1rem;
+}
+
+ul {
+  padding-inline-start: 1.5rem;
+}
+
+li + li {
+  margin-block-start: 0.5rem;
+}
+
+.intro {
+  font-size: 1.125rem;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-block-start: 1.5rem;
+}
+
+a {
+  color: #174c9c;
+  text-underline-offset: 0.18em;
+}

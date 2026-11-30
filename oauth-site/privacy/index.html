@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>プライバシーポリシー | auto-calender-register</title>
+    <link rel="stylesheet" href="../styles.css" />
+  </head>
+  <body>
+    <main>
+      <p><a href="../">auto-calender-register</a></p>
+      <h1>プライバシーポリシー</h1>
+      <p>
+        このポリシーは、auto-calender-registerがメールとGoogle
+        カレンダーのデータをどのように取り扱うかを説明します。
+      </p>
+
+      <h2>アクセスするデータと利用目的</h2>
+      <ul>
+        <li>
+          Yahoo! JAPANの指定フォルダーから、送信元、件名、受信日時、本文、予定情報を取得します。
+          これらを使って予定の有無を判定し、タイトル、日時、場所、説明などの登録内容を作成します。
+          Ollamaを使用する設定では、CLIの実行環境で動くモデルがメールを処理します。
+        </li>
+        <li>
+          Google
+          OAuthで許可されたカレンダーから、予定の識別子、タイトル、日時、場所、説明などを取得し、
+          重複を確認します。登録対象の予定のタイトル、日時、場所、説明などはGoogle
+          カレンダーに送信します。
+        </li>
+      </ul>
+
+      <h2>保存と共有</h2>
+      <p>
+        メールの内容、抽出結果、予定IDと登録履歴は、再処理や二重登録を防ぐため、実行環境の
+        PostgreSQLに保存されます。GitHub Actionsでの実行時は、次回に履歴を引き継ぐため、
+        データベースのスナップショットを暗号化してアーティファクトに保存します。
+      </p>
+      <p>
+        Google カレンダーから取得したデータは予定の同期と重複防止に使用します。
+        広告への利用、販売、AIモデルの学習への利用は行いません。 Google
+        APIから受け取るデータの使用と転送は、限定使用要件を含む
+        <a href="https://developers.google.com/terms/api-services-user-data-policy"
+          >Google API Services User Data Policy</a
+        >
+        に従います。
+      </p>
+
+      <h2>アクセスの取り消しとデータの削除</h2>
+      <p>
+        <a href="https://myaccount.google.com/connections">Google アカウントの接続設定</a>で、
+        このツールへのアクセス許可を取り消せます。登録した予定はGoogle カレンダーから削除できます。
+        保存済みデータを消去するには、運用者がPostgreSQL内のデータ、SQLのバックアップファイル、
+        GitHub Actionsのアーティファクトを削除します。
+      </p>
+
+      <h2>お問い合わせ</h2>
+      <p>
+        データの取り扱いに関するご質問は、Googleの同意画面に表示されるユーザーサポートメールへお問い合わせください。
+      </p>
+    </main>
+  </body>
+</html>
