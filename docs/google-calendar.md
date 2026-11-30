@@ -109,7 +109,7 @@ ICS出力はGoogleの既存予定との照合を含みません。取り込み�
 
 ## GitHub Actions
 
-「Settings → Secrets and variables → Actions → New repository secret」で、ローカルの `.env` と同じ名前・値を登録します。
+「Settings → Secrets and variables → Actions → New repository secret」で次の値を登録します。
 
 | Secret                 | 内容                                    |
 | ---------------------- | --------------------------------------- |
@@ -118,6 +118,9 @@ ICS出力はGoogleの既存予定との照合を含みません。取り込み�
 | `GOOGLE_CLIENT_ID`     | デスクトップアプリ用OAuthクライアントID |
 | `GOOGLE_CLIENT_SECRET` | 同じOAuthクライアントのシークレット     |
 | `GOOGLE_REFRESH_TOKEN` | ローカル認証済みのリフレッシュトークン  |
+| `CALENDAR_DB_KEY`      | SQLバックアップ専用の固定暗号化キー     |
+
+`CALENDAR_DB_KEY` は初回に `node -p "require('node:crypto').randomBytes(32).toString('hex')"` で生成し、安全な場所にも保管します。
 
 [calendar.yml](../.github/workflows/calendar.yml) はデフォルトブランチで毎日 **01:00・09:00・17:00（日本時間）** にメールを確認し、確定予定を登録します。手動確認は **Actions → Mail calendar → Run workflow** から実行できます。
 
@@ -132,6 +135,8 @@ ICS出力はGoogleの既存予定との照合を含みません。取り込み�
 
 登録先は認証したGoogleアカウントのメインカレンダーです。SQLダンプの確認・取得は [Artifactsのダウンロード手順](database.md#github-actions) を参照してください。
 
-同じGoogleアカウントで再認証するときは、GitHub Secretsの `GOOGLE_PREVIOUS_REFRESH_TOKEN` に以前のトークンを一時保存し、`GOOGLE_REFRESH_TOKEN` を新しい値に更新します。次回は旧トークンでSQLを復号し、登録履歴を引き継ぎます。新しいSQLアーティファクトのアップロードを確認したら、一時Secretを削除できます。
+旧方式のSQLバックアップがある場合は、そのバックアップ作成時の暗号化キー（当時のリフレッシュトークン）を `CALENDAR_DB_LEGACY_KEY` に一度だけ登録します。実行時に履歴を移行し、新しいダンプを `CALENDAR_DB_KEY` で暗号化します。新しいダンプのアップロードを確認したら、一時Secretを削除できます。
+
+同じGoogleアカウントで再認証した後は `GOOGLE_REFRESH_TOKEN` を更新します。GitHub Actions の登録履歴はリポジトリのカレンダー同期に紐づきます。
 
 Actionsでは `--no-mail-details` を指定し、コンソールには取得・選別・照合の処理済み件数と対象件数を表示します。LLM判定を開始すると、判定中のメールが何件目かも表示します。ローカルでは既定で詳細を表示し、`calendar:dry-run`、`calendar:plan`、`calendar:register`、`calendar:ics` に同じオプションを指定できます。

@@ -47,6 +47,7 @@ jobs:
       SCAN_SINCE: ${{ inputs.since }}
       SCAN_MAILBOX: ${{ inputs.mailbox || vars.YAHOO_IMAP_MAILBOX || 'INBOX' }}
       APPLY: ${{ github.event_name == 'schedule' || inputs.apply }}
+      CALENDAR_HISTORY_NAMESPACE: github-repository:${{ github.repository_id }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -58,8 +59,9 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          CALENDAR_DB_KEY: ${{ secrets.CALENDAR_DB_KEY }}
         run: |
-          for name in YAHOO_IMAP_USER YAHOO_IMAP_PASSWORD GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REFRESH_TOKEN; do
+          for name in YAHOO_IMAP_USER YAHOO_IMAP_PASSWORD GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET GOOGLE_REFRESH_TOKEN CALENDAR_DB_KEY; do
             if [[ -z "${!name}" ]]; then
               echo "::error::Missing repository secret: $name"
               exit 1
@@ -112,8 +114,8 @@ jobs:
       - name: Restore SQL snapshot
         id: load_database
         env:
-          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
-          GOOGLE_PREVIOUS_REFRESH_TOKEN: ${{ secrets.GOOGLE_PREVIOUS_REFRESH_TOKEN }}
+          CALENDAR_DB_KEY: ${{ secrets.CALENDAR_DB_KEY }}
+          CALENDAR_DB_LEGACY_KEY: ${{ secrets.CALENDAR_DB_LEGACY_KEY }}
           PRIOR_ARTIFACT_ID: ${{ steps.db_history.outputs.artifact_id }}
         run: |
           if [[ -z "$PRIOR_ARTIFACT_ID" ]]; then
@@ -125,16 +127,19 @@ jobs:
           trap 'rm -f "$archive"' EXIT
           decrypt_snapshot() {
             printf '%s\n' "$1" |
-              gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              gpg --batch --yes --no-symkey-cache --pinentry-mode loopback --passphrase-fd 0 \
                 --output "$archive" --decrypt "$DB_ARTIFACT_DIR/calendar-db.tar.gz.gpg"
           }
-          if ! decrypt_snapshot "$GOOGLE_REFRESH_TOKEN" 2>/dev/null; then
-            if [[ -z "$GOOGLE_PREVIOUS_REFRESH_TOKEN" ]]; then
-              echo '::error::SQLスナップショットを復号できません。トークン更新時は以前の値をGOOGLE_PREVIOUS_REFRESH_TOKENに設定してください。'
+          if decrypt_snapshot "$CALENDAR_DB_KEY" 2>/dev/null; then
+            unset CALENDAR_DB_LEGACY_KEY
+          else
+            if [[ -z "$CALENDAR_DB_LEGACY_KEY" ]] || ! decrypt_snapshot "$CALENDAR_DB_LEGACY_KEY" 2>/dev/null; then
+              echo '::error::SQLスナップショットを復号できません。CALENDAR_DB_KEYを確認してください。旧形式のバックアップから移行する場合は、そのバックアップの鍵をCALENDAR_DB_LEGACY_KEYに設定してください。'
               exit 1
             fi
-            decrypt_snapshot "$GOOGLE_PREVIOUS_REFRESH_TOKEN"
+            echo '旧形式のSQLバックアップを復元します。'
           fi
+          unset CALENDAR_DB_KEY
           tar -xzf "$archive" -C db/dumps
           npm run --silent db:restore |
             jq -r '.tables | map({key: .name, value: .rows}) | from_entries |
@@ -223,14 +228,14 @@ jobs:
         if: ${{ !cancelled() && steps.load_database.outcome == 'success' }}
         id: dump_database
         env:
-          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          CALENDAR_DB_KEY: ${{ secrets.CALENDAR_DB_KEY }}
         run: |
           npm run db:dump
           snapshot=$(<db/dumps/latest.txt)
           mkdir -p "$DB_ARTIFACT_DIR"
           tar -C db/dumps -czf "$RUNNER_TEMP/calendar-db.tar.gz" latest.txt "$snapshot"
-          printf '%s\n' "$GOOGLE_REFRESH_TOKEN" |
-            gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric \
+          printf '%s\n' "$CALENDAR_DB_KEY" |
+            gpg --batch --yes --no-symkey-cache --pinentry-mode loopback --passphrase-fd 0 --symmetric \
               --cipher-algo AES256 --output "$DB_ARTIFACT_DIR/calendar-db.tar.gz.gpg" "$RUNNER_TEMP/calendar-db.tar.gz"
           rm -f "$RUNNER_TEMP/calendar-db.tar.gz"
       - name: Upload latest SQL artifact

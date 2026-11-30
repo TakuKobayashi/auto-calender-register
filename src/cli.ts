@@ -356,7 +356,8 @@ calendarCommands
     withTracking(options.database, async (store) => {
       const selection = await readSelection(options.report);
       const savedAuth = await readGoogleAuth(options.authFile);
-      const target = calendarTarget(savedAuth.refresh_token, options.calendarId);
+      const account = process.env.CALENDAR_HISTORY_NAMESPACE ?? savedAuth.refresh_token;
+      const target = calendarTarget(account, options.calendarId);
       const unlock = await store?.lock(`calendar:${target}`);
       let runId: number | undefined;
       try {

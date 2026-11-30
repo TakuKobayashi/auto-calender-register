@@ -48,15 +48,15 @@ program
   .option('--replace', '既存のアプリ用テーブルの全データを置き換える', false)
   .action((o) =>
     withStore(async (s) => {
-      const oldToken = process.env.GOOGLE_PREVIOUS_REFRESH_TOKEN;
-      const newToken = process.env.GOOGLE_REFRESH_TOKEN;
-      if (oldToken && !newToken)
-        throw new Error('DBの認証切り替えには新しいGOOGLE_REFRESH_TOKENが必要です。');
+      const legacyKey = process.env.CALENDAR_DB_LEGACY_KEY;
+      const namespace = process.env.CALENDAR_HISTORY_NAMESPACE;
+      if (legacyKey && !namespace)
+        throw new Error('登録履歴の移行先にCALENDAR_HISTORY_NAMESPACEを指定してください。');
       const rotation =
-        oldToken && newToken
+        legacyKey && namespace
           ? {
-              oldTarget: calendarTarget(oldToken, 'primary'),
-              newTarget: calendarTarget(newToken, 'primary'),
+              oldTarget: calendarTarget(legacyKey, 'primary'),
+              newTarget: calendarTarget(namespace, 'primary'),
             }
           : undefined;
       output(await restoreDatabase(s, o.directory, o.replace, rotation));
@@ -72,7 +72,7 @@ try {
 } catch (error) {
   const message = error instanceof Error ? error.message : '';
   console.error(
-    /^(DBにデータ|DBの認証切り替え|ダンプの|指定した予定|duplicateには|同じ対象|DBテーブル|復元件数)/.test(
+    /^(DBにデータ|登録履歴の移行先|ダンプの|指定した予定|duplicateには|同じ対象|DBテーブル|復元件数)/.test(
       message,
     )
       ? message

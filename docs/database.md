@@ -105,13 +105,16 @@ db/dumps/
 
 毎回、空のPostgreSQLを起動します。前回のArtifactsがあれば最新の暗号化SQLダンプを復元し、初回は空DBから開始します。新しいダンプのアップロードが成功した後に、古いDBダンプのArtifactsを削除します。
 
-SQL一式は **Actions → Mail calendar → 最新のダンプを保存した実行 → Artifacts** にある `mail-calendar-sql-…` からダウンロードできます。ZIPを展開し、`db/dumps/` に `calendar-db.tar.gz.gpg` を置いてから、プロジェクトのルートで次を実行します。ダンプ作成時の `GOOGLE_REFRESH_TOKEN` を `.env` に設定してください。
+SQL一式は **Actions → Mail calendar → 最新のダンプを保存した実行 → Artifacts** にある `mail-calendar-sql-…` からダウンロードできます。ZIPを展開し、`db/dumps/` に `calendar-db.tar.gz.gpg` を置いてから、プロジェクトのルートで次を実行します。プロンプトではバックアップ作成時の `CALENDAR_DB_KEY` を入力します。
 
 ```bash
 mkdir -p db/dumps/imported
-node --env-file=.env -e 'const token = process.env.GOOGLE_REFRESH_TOKEN; if (!token) process.exit(1); console.log(token)' |
+read -rs -p 'SQLバックアップの暗号化キー: ' snapshot_key
+printf '\n'
+printf '%s\n' "$snapshot_key" |
   gpg --batch --pinentry-mode loopback --passphrase-fd 0 --decrypt db/dumps/calendar-db.tar.gz.gpg |
   tar -xzf - -C db/dumps/imported
+unset snapshot_key
 npm run db:restore -- --directory db/dumps/imported
 ```
 
