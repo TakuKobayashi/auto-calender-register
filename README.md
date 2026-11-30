@@ -2,6 +2,9 @@
 
 Yahoo! JAPANメールから確定予定・対応期限を選別し、既存予定との重複を確認してGoogleカレンダーに登録するCLIです。ICSファイルにも出力できます。
 
+- [OAuth アプリのホームページ](https://auto-calender-register-oauth.taptappun.workers.dev/)
+- [プライバシーポリシー](https://auto-calender-register-oauth.taptappun.workers.dev/privacy/)
+
 ## セットアップ
 
 必要なもの:
