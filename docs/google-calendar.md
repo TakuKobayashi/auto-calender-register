@@ -135,8 +135,6 @@ ICS出力はGoogleの既存予定との照合を含みません。取り込み�
 
 登録先は認証したGoogleアカウントのメインカレンダーです。SQLダンプの確認・取得は [Artifactsのダウンロード手順](database.md#github-actions) を参照してください。
 
-旧方式のSQLバックアップがある場合は、そのバックアップ作成時の暗号化キー（当時のリフレッシュトークン）を `CALENDAR_DB_LEGACY_KEY` に一度だけ登録します。実行時に履歴を移行し、新しいダンプを `CALENDAR_DB_KEY` で暗号化します。新しいダンプのアップロードを確認したら、一時Secretを削除できます。
-
 同じGoogleアカウントで再認証した後は `GOOGLE_REFRESH_TOKEN` を更新します。GitHub Actions の登録履歴はリポジトリのカレンダー同期に紐づきます。
 
 Actionsでは `--no-mail-details` を指定し、コンソールには取得・選別・照合の処理済み件数と対象件数を表示します。LLM判定を開始すると、判定中のメールが何件目かも表示します。ローカルでは既定で詳細を表示し、`calendar:dry-run`、`calendar:plan`、`calendar:register`、`calendar:ics` に同じオプションを指定できます。

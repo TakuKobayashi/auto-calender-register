@@ -537,14 +537,10 @@ test('PostgreSQL persistence and SQL dump round-trip', async (t) => {
         await store.pool.query(
           `TRUNCATE ${dumpTables.map((name) => `"public"."${name}"`).join(', ')}`,
         );
-        await restoreDatabase(store, join(directory, 'dump'), false, {
-          oldTarget: 'registration-history',
-          newTarget: 'rotated-registration-history',
-        });
+        await restoreDatabase(store, join(directory, 'dump'));
         assert.deepEqual((await store.cachedMails(scope)).get('1'), mail);
-        assert.equal(await store.findRegistration('registration-history', selected), undefined);
         assert.equal(
-          (await store.findRegistration('rotated-registration-history', selected))?.googleEventId,
+          (await store.findRegistration('registration-history', selected))?.googleEventId,
           googleEventId(selected.eventKey),
         );
         // Explicit ids restored from SQL must not collide with the next automatic id in any table.

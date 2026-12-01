@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { Command } from 'commander';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Store, calendarTarget } from './store.js';
+import { Store } from './store.js';
 import { dumpDatabase, pruneDatabaseDumps, restoreDatabase } from './dump.js';
 
 const program = new Command().name('calendar-db');
@@ -46,22 +46,7 @@ program
   .description('ダンプの全テーブルを一括復元（通常は空DBのみ）')
   .option('--directory <path>', 'ダンプ保存先またはスナップショット', 'db/dumps')
   .option('--replace', '既存のアプリ用テーブルの全データを置き換える', false)
-  .action((o) =>
-    withStore(async (s) => {
-      const legacyKey = process.env.CALENDAR_DB_LEGACY_KEY;
-      const namespace = process.env.CALENDAR_HISTORY_NAMESPACE;
-      if (legacyKey && !namespace)
-        throw new Error('登録履歴の移行先にCALENDAR_HISTORY_NAMESPACEを指定してください。');
-      const rotation =
-        legacyKey && namespace
-          ? {
-              oldTarget: calendarTarget(legacyKey, 'primary'),
-              newTarget: calendarTarget(namespace, 'primary'),
-            }
-          : undefined;
-      output(await restoreDatabase(s, o.directory, o.replace, rotation));
-    }),
-  );
+  .action((o) => withStore(async (s) => output(await restoreDatabase(s, o.directory, o.replace))));
 program
   .command('prune')
   .description('最新のSQLダンプを残して古いスナップショットを削除')
@@ -72,9 +57,7 @@ try {
 } catch (error) {
   const message = error instanceof Error ? error.message : '';
   console.error(
-    /^(DBにデータ|登録履歴の移行先|ダンプの|指定した予定|duplicateには|同じ対象|DBテーブル|復元件数)/.test(
-      message,
-    )
+    /^(DBにデータ|ダンプの|指定した予定|duplicateには|同じ対象|DBテーブル|復元件数)/.test(message)
       ? message
       : 'DB操作に失敗しました。接続・マイグレーション・入力を確認してください（認証情報とSQL本文は表示しません）。',
   );

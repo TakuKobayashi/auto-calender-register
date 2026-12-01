@@ -115,7 +115,6 @@ jobs:
         id: load_database
         env:
           CALENDAR_DB_KEY: ${{ secrets.CALENDAR_DB_KEY }}
-          CALENDAR_DB_LEGACY_KEY: ${{ secrets.CALENDAR_DB_LEGACY_KEY }}
           PRIOR_ARTIFACT_ID: ${{ steps.db_history.outputs.artifact_id }}
         run: |
           if [[ -z "$PRIOR_ARTIFACT_ID" ]]; then
@@ -125,19 +124,11 @@ jobs:
           mkdir -p db/dumps
           archive=$(mktemp)
           trap 'rm -f "$archive"' EXIT
-          decrypt_snapshot() {
-            printf '%s\n' "$1" |
+          if ! printf '%s\n' "$CALENDAR_DB_KEY" |
               gpg --batch --yes --no-symkey-cache --pinentry-mode loopback --passphrase-fd 0 \
-                --output "$archive" --decrypt "$DB_ARTIFACT_DIR/calendar-db.tar.gz.gpg"
-          }
-          if decrypt_snapshot "$CALENDAR_DB_KEY" 2>/dev/null; then
-            unset CALENDAR_DB_LEGACY_KEY
-          else
-            if [[ -z "$CALENDAR_DB_LEGACY_KEY" ]] || ! decrypt_snapshot "$CALENDAR_DB_LEGACY_KEY" 2>/dev/null; then
-              echo '::error::SQLスナップショットを復号できません。CALENDAR_DB_KEYを確認してください。旧形式のバックアップから移行する場合は、そのバックアップの鍵をCALENDAR_DB_LEGACY_KEYに設定してください。'
-              exit 1
-            fi
-            echo '旧形式のSQLバックアップを復元します。'
+                --output "$archive" --decrypt "$DB_ARTIFACT_DIR/calendar-db.tar.gz.gpg" 2>/dev/null; then
+            echo '::error::SQLスナップショットを復号できません。CALENDAR_DB_KEYとバックアップを確認してください。'
+            exit 1
           fi
           unset CALENDAR_DB_KEY
           tar -xzf "$archive" -C db/dumps
